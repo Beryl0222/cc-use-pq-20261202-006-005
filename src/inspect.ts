@@ -3,6 +3,7 @@ import { InputError, integer, object, strict } from './contract.js';
 import { calibrate } from './calibration.js';
 import { registerScan } from './projection.js';
 import { fuse } from './fusion.js';
+import type { ViewCorrector } from './fusion.js';
 import { residual } from './background.js';
 import { response } from './response.js';
 import { labelRegions } from './regions.js';
@@ -53,7 +54,11 @@ function seamProfile(
   return columns;
 }
 
-export function inspect(setup: Setup, strip: Strip) {
+export interface InspectOptions {
+  correctViews?: ViewCorrector;
+}
+
+export function inspect(setup: Setup, strip: Strip, options?: InspectOptions) {
   if (setup.id !== strip.setup) throw new InputError('strip.setup', '片段与标定不匹配');
   const calibrated = setup.cameras.flatMap((camera, index) => {
     const scan = strip.scans.find(item => item.camera === camera.id);
@@ -62,7 +67,7 @@ export function inspect(setup: Setup, strip: Strip) {
     const aligned = registerScan(counts, setup, strip, 1 << index);
     return [{ counts, aligned }];
   });
-  const fusion = fuse(calibrated.map(item => item.aligned), setup, strip);
+  const fusion = fuse(calibrated.map(item => item.aligned), setup, strip, options?.correctViews);
   const difference = residual(fusion.consensus, setup.background);
   const stages = new Map<string, Stage>();
   for (const { aligned } of calibrated) {

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { InputError, identifier, integer } from './contract.js';
 import type { Setup, Strip } from './contract.js';
 import { compare } from './compare.js';
+import { trial as driftTrial } from './drift.js';
 import { inspect, tile } from './inspect.js';
 import type { Report } from './inspect.js';
 import { opticalDiagnostics } from './diagnostics.js';
@@ -237,6 +238,11 @@ export class InspectionStore {
     const { row, setup, strip } = this.recheck(input);
     const proposal = this.getSetup(candidate);
     return { ...identity(row), candidateHash: proposal.hash, ...compare(setup, decodeSetup(proposal), strip, limits) };
+  }
+
+  trial(input: unknown, body: unknown) {
+    const { row, setup, strip, result } = this.recheck(input);
+    return { ...identity(row), ...driftTrial(result, setup, strip, body) };
   }
 
   list(setupValue: unknown, cursorValue: unknown, limitValue: unknown) {

@@ -33,6 +33,14 @@
 
 SQLite 保存规范化标定、原始计数及报告的 SHA-256 指纹。同一标识同一输入可重试，同一标识输入变化返回冲突。复查重放计算并比对报告指纹。重新标定时使用新标识，在同一原始线扫和物理网格上与原标定比较。报告显示每个阶段失去支持的格数、共同有效格中的数值变化、区域重合与真值状态变化。候选标定不会覆盖原记录。区域之间的复查匹配按初始区域顺序择取最大且仍可用的交并比，适合定位变化。真值一对一则使用增广路径。
 
+## 漂移修正试算
+
+更换照明后两路亮度关系会缓慢漂移。复核人员预先圈出确认干净的参照片区，并另留控制片区检验修正是否抹平真实的两路差异。试算在同一原始线扫上进行：先在封存报告上重放并核对指纹，再只在参照中两路都有直接读数的格上，按最小二乘拟合直射 = 增益×斜射 + 偏置。参照按证据分为四类：可稳定估计（`estimable`）、有读数但强度几乎恒定而无法辨别增益与偏置（`inseparable`）、两路覆盖不足（`insufficient`，遮挡、强反光等以独立计数说明）、拟合增益非正（`unstable`）。只有可稳定估计的参照参与修正，估计不借用控制片区或划痕附近的读数。
+
+修正按参照证据支撑的卷段（行区间）与强度区间应用：段内且在参照斜射强度区间内的斜射格改写为 增益×读数+偏置，方差按增益平方缩放，随后沿用原有双路容限、背景与标准化响应，阈值与人工标注意义不变。超出卷段或强度区间的格保留原读数与原容限，并分别标记 `no-reference-segment`、`outside-intensity-range`；一路临时不可用的格保留单路读数（`oblique-unavailable`），试算不会凭空补出第二路。同一行被多个参照覆盖时按参照对数加权合并。
+
+放行依据：没有可稳定估计的参照（`no-estimable-reference`）、控制片区丢失原本相容的格超过 `limits.maximumControlLoss`（`control-region-lost`）、相容格共识值偏移超过 `limits.valueTolerance`（`control-values-shifted`）、已核准划痕不再匹配（`accepted-truth-lost`），任一出现即拒绝。每个控制片区报告修改前后相容、冲突、单路与未观测计数，以及恢复观测（`recovered`）、丢失（`lost`）、原本相容（`consistent`）标记，因此总体两路差下降但某处控制区域丢失的候选仍会被拒绝。试算只读，不改动封存报告；同一请求重放即复现通过或拒绝结果，响应附修正后报告指纹、各参照是否被使用、合并后的卷段表，以及可选 `window` 内逐格的修正状态与前后读数。
+
 - `POST /setups` 登记标定，`GET /setups/{id}` 读取。
 - `POST /runs` 执行检测，`GET /runs/{id}` 读取封存报告。
 - `GET /setups/{id}/runs?after={id}&limit=20` 逐页查找片段。
@@ -41,3 +49,4 @@ SQLite 保存规范化标定、原始计数及报告的 SHA-256 指纹。同一�
 - `GET /runs/{id}/evidence?filter=Bright&region=Bright-39` 查看区域中每台相机是否有读数、参与共识的位置和光路差。
 - `POST /runs/{id}/diagnostics` 接收 `window,biasLimit,minimumPairs,minimumRun,dispersionFloor`。行列偏差以两路都可用的直接差值作中位数，长段报告保留原编码位置；窗口边界内合并同类且相机来源相同的区间。
 - `POST /runs/{id}/compare` 接收 `candidate,limits`。限值对象包含 `intensityTolerance,responseTolerance,maximumCoverageLoss,maximumChangedFraction,minimumRegionOverlap`。
+- `POST /runs/{id}/trial` 接收试算对象 `references,controls,estimation,limits`，可选 `window`。参照与控制片区为 `{id,x,y}` 网格矩形，二者不得相交；`estimation` 含 `minimumPairs,minimumSpread`；`limits` 含 `maximumControlLoss,valueTolerance`。

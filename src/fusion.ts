@@ -49,35 +49,39 @@ function take(output: Field, source: Field, i: number, reason: number) {
   writeSample(output, i, source.values[i], source.variance[i], source.coverage[i], source.cameras[i], reason);
 }
 
-export function fuse(registered: Registered[], setup: Setup, strip: Strip): Fused {
+export type ViewCorrector = (views: Record<View, ViewField>) => Record<View, ViewField>;
+
+export function fuse(registered: Registered[], setup: Setup, strip: Strip, correct?: ViewCorrector): Fused {
   const direct = fuseView(registered.filter(sensor => sensor.view === 'direct'), setup, strip, 'direct');
   const oblique = fuseView(registered.filter(sensor => sensor.view === 'oblique'), setup, strip, 'oblique');
+  const views = correct ? correct({ direct, oblique }) : { direct, oblique };
   const consensus = createField(setup.width, strip.rows);
   let conflicting = 0;
   let paired = 0;
   for (let i = 0; i < consensus.values.length; i++) {
-    const first = direct.available[i] === 1;
-    const second = oblique.available[i] === 1;
-    const reason = direct.reason[i] | oblique.reason[i];
+    const first = views.direct.available[i] === 1;
+    const second = views.oblique.available[i] === 1;
+    const reason = views.direct.reason[i] | views.oblique.reason[i];
     if (first && second) {
-      const delta = direct.values[i] - oblique.values[i];
+      const delta = views.direct.values[i] - views.oblique.values[i];
       if (Math.abs(delta) > setup.fusion.disagreement) {
         consensus.reason[i] = reason | Reason.Disagreement;
-        consensus.coverage[i] = Math.max(direct.coverage[i], oblique.coverage[i]);
-        consensus.cameras[i] = direct.cameras[i] | oblique.cameras[i];
+        consensus.coverage[i] = Math.max(views.direct.coverage[i], views.oblique.coverage[i]);
+        consensus.cameras[i] = views.direct.cameras[i] | views.oblique.cameras[i];
         conflicting++;
         continue;
       }
       paired++;
-      writeSample(consensus, i, 0.5 * (direct.values[i] + oblique.values[i]),
-        0.25 * (direct.variance[i] + oblique.variance[i]),
-        Math.min(direct.coverage[i], oblique.coverage[i]), direct.cameras[i] | oblique.cameras[i], reason);
+      writeSample(consensus, i, 0.5 * (views.direct.values[i] + views.oblique.values[i]),
+        0.25 * (views.direct.variance[i] + views.oblique.variance[i]),
+        Math.min(views.direct.coverage[i], views.oblique.coverage[i]),
+        views.direct.cameras[i] | views.oblique.cameras[i], reason);
     } else if (first || second) {
-      take(consensus, first ? direct : oblique, i, reason);
+      take(consensus, first ? views.direct : views.oblique, i, reason);
     } else {
       consensus.reason[i] = reason;
-      consensus.coverage[i] = Math.max(direct.coverage[i], oblique.coverage[i]);
+      consensus.coverage[i] = Math.max(views.direct.coverage[i], views.oblique.coverage[i]);
     }
   }
-  return { views: { direct, oblique }, consensus, conflicting, paired };
+  return { views, consensus, conflicting, paired };
 }

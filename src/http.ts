@@ -167,6 +167,12 @@ async function handle(store: InspectionStore, request: IncomingMessage, response
         output(response, 200, store.review(id, body.candidate, body.limits));
         return;
       }
+      case 'trial': {
+        requireMethod(request, response, 'POST');
+        queryArgs(query, []);
+        output(response, 200, store.trial(id, await readBody(request)));
+        return;
+      }
     }
   }
   throw new RequestFailure(404, '找不到此资源');

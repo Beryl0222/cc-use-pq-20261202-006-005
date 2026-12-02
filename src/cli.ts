@@ -67,6 +67,11 @@ const commands: Record<string, Command> = {
     description: '在同一原始片段上对比两份标定',
     run: (store, [id, candidate, file]) => store.review(id, candidate, read(file)),
   },
+  trial: {
+    arguments: ['strip-id', 'trial.json'],
+    description: '试算参照片区支撑的漂移修正并给出放行依据',
+    run: (store, [id, file]) => store.trial(id, read(file)),
+  },
   list: {
     arguments: ['setup-id'],
     description: '浏览指定标定的报告目录第一页',
